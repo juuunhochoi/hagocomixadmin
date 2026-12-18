@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover" />
+  <title>하만전 부스 안내도 편집</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
+  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="admin.css" />
+</head>
+<body class="admin">
+  <!-- 본 사이트(practice)의 index.html 을 바탕으로 만든 편집 사이트입니다.
+       app.js 가 찾는 요소(id)들이 모두 있어야 하므로, 본 사이트 구조를 바꿔 app.js 를 다시 복사해 올 때는 여기도 함께 맞춰 주세요. -->
+  <!-- 상단 검색 패널 -->
+  <header class="search-panel" id="searchPanel">
+    <div class="search-row">
+    <button type="button" class="star fav-btn" id="favBtn" aria-label="즐겨찾기 목록" aria-pressed="false" aria-controls="favPanel"></button>
+    <span class="ad-badge" aria-label="편집 페이지">admin</span>
+    <label class="search-box">
+      <span class="search-label">검색</span>
+      <input id="searchInput" type="search" autocomplete="off" spellcheck="false"
+             placeholder="작가, 작품, 부스명, 번호"
+             aria-label="작가, 작품, 부스명 검색" aria-controls="results" aria-expanded="false" />
+      <button class="clear-btn" id="clearBtn" type="button" aria-label="검색어 지우기" hidden>×</button>
+    </label>
+    <button type="button" class="list-btn" id="listBtn" aria-label="부스·작가 목록" aria-controls="listPanel">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6.5h12M8 12h12M8 17.5h12"/><circle cx="4" cy="6.5" r="1.3"/><circle cx="4" cy="12" r="1.3"/><circle cx="4" cy="17.5" r="1.3"/></svg>
+    </button>
+    </div>
+    <!-- 검색 결과: 부스별/작가별 버튼은 스크롤되지 않는 머리 부분 -->
+    <div class="result-head" id="resultHead" hidden>
+      <div class="result-tabs" role="group" aria-label="검색 결과 보기">
+        <button type="button" data-tab="booth" aria-pressed="true">부스별 <span class="count"></span></button>
+        <button type="button" data-tab="author" aria-pressed="false">작가별 <span class="count"></span></button>
+      </div>
+    </div>
+    <ul class="results" id="results" role="listbox" hidden></ul>
+  </header>
+
+  <!-- 지도 -->
+  <main class="map-viewport" id="mapViewport">
+    <div class="map-inner" id="mapInner">
+      <svg id="map" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="부스 안내도"></svg>
+    </div>
+  </main>
+
+  <!-- 즐겨찾기 사이드바 -->
+  <div class="sb-backdrop" id="favBackdrop" hidden></div>
+  <aside class="sidebar" id="favPanel" aria-hidden="true" aria-label="즐겨찾기">
+    <div class="sb-head">
+      <button type="button" class="sb-save" id="favSave">사진으로 내려받기</button>
+      <button type="button" class="sb-close" id="favClose" aria-label="닫기">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
+      </button>
+    </div>
+    <div class="sb-sort" id="favSort" role="group" aria-label="정렬">
+      <button type="button" data-sort="booth" aria-pressed="true">부스별</button>
+      <button type="button" data-sort="author" aria-pressed="false">작가별</button>
+    </div>
+    <div class="sb-body" id="favList"></div>
+  </aside>
+
+  <!-- 부스·작가 목록 사이드바 (오른쪽, 배경을 어둡게 하지 않음) -->
+  <aside class="sidebar right" id="listPanel" aria-hidden="true" aria-label="부스·작가 목록">
+    <div class="sb-head list-head">
+      <button type="button" class="sb-close" id="listClose" aria-label="닫기">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+      </button>
+      <h2>전체 목록</h2>
+    </div>
+    <div class="sb-sort" id="listSort" role="group" aria-label="보기">
+      <button type="button" data-sort="booth" aria-pressed="true">부스별</button>
+      <button type="button" data-sort="author" aria-pressed="false">작가별</button>
+    </div>
+    <div class="sb-body" id="listBody"></div>
+  </aside>
+
+  <!-- 하단 부스 상세 시트 -->
+  <section class="sheet" id="sheet" aria-hidden="true">
+    <div class="sheet-handle" id="sheetHandle"><span></span></div>
+    <div class="sheet-head">
+      <button type="button" class="sheet-back" id="sheetBack" hidden aria-label="작가 검색 결과로 돌아가기">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+      </button>
+      <div class="avatar" id="sheetAvatar"></div>
+      <p class="sheet-title" id="sheetTitle"></p>
+      <a class="sheet-link" id="sheetLink" target="_blank" rel="noopener" hidden>소개 ↗</a>
+      <button type="button" class="star" id="boothStar" aria-label="부스 즐겨찾기" aria-pressed="false"></button>
+    </div>
+    <!-- 부스 시트: 전체 작품 / 즐겨찾기한 작품 -->
+    <div class="result-tabs sheet-tabs" id="sheetTabs" role="group" aria-label="작품 보기" hidden>
+      <button type="button" data-tab="all" aria-pressed="true">전체 작품</button>
+      <button type="button" data-tab="fav" aria-pressed="false">즐겨찾기 <span class="count zero">(<span class="num">0</span>)</span></button>
+    </div>
+    <div class="works" id="works"></div>
+  </section>
+
+  <!-- 왼쪽 부스 번호 탭 -->
+  <nav class="ad-rail" id="adRail" aria-label="부스 선택"></nav>
+
+  <!-- 부스 편집 패널 (번호를 누르면 열림) -->
+  <aside class="ad-panel" id="adPanel" aria-hidden="true" aria-label="부스 편집">
+    <div class="ad-head">
+      <h2 id="adTitle"></h2>
+      <span class="ad-status" id="adStatus" aria-live="polite"></span>
+      <button type="button" class="sb-close" id="adClose" aria-label="닫기">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+      </button>
+    </div>
+    <div class="ad-body" id="adBody"></div>
+  </aside>
+
+  <script src="map.js"></script>
+  <script src="data.js"></script>
+  <script src="admin.js"></script>
+</body>
+</html>
