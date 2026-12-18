@@ -311,28 +311,34 @@
   .ad-num.zone { font-size: 19px; }
 }
 
-/* ───────────── 오른쪽 위 사이트 색 (지도 / 즐겨찾기 / 선택) ─────────────
- * 칸 크기는 모두 고정: 색·글·붉은 점이 바뀌어도 크기·위치가 움직이지 않음 */
+/* ───────────── 상단부(검색창 줄) 오른쪽: 사이트 색 (지도 / 즐겨찾기 / 선택) ─────────────
+ *  - 검색창 줄과 같은 높이(40px)에 한 줄로: [되돌리기] [■ 코드] [■ 코드] [■ 코드], 이름은 각 칸 위에 작게
+ *  - 상단부 안에 absolute 로 얹어 상단부 높이는 그대로, 검색창은 오른쪽 여백만큼 비켜 남은 폭 가운데에
+ *  - 칸 크기는 모두 고정: 색·글·붉은 점이 바뀌어도 크기·위치가 움직이지 않음 */
+.admin .search-panel { padding-right: calc(16px + var(--ad-colors-w)); }
+:root { --ad-colors-w: 420px; }
 .ad-colors {
-  position: fixed;
+  position: absolute;
   right: 16px;
-  top: calc(env(safe-area-inset-top) + 12px);
-  z-index: 33;   /* 검색창(30) 위 */
+  top: calc(env(safe-area-inset-top) + 42px);   /* 검색창 줄과 같은 위치 */
+  height: 40px;
   display: flex;
-  gap: 10px;
-  padding: 10px 12px;
-  background: #fff;
-  border-radius: 14px;
-  box-shadow: var(--shadow);
+  align-items: center;
+  gap: 12px;
 }
-.ad-color { width: 72px; display: flex; flex-direction: column; align-items: center; gap: 5px; }
-.ad-color-label { font-size: 11.5px; font-weight: 700; color: var(--ink-soft); line-height: 1; }
+.ad-color { position: relative; display: flex; align-items: center; gap: 6px; }
+.ad-color-label {
+  position: absolute;
+  left: 0; bottom: calc(100% + 1px);
+  font-size: 11px; font-weight: 700; color: var(--ink-soft); line-height: 1; white-space: nowrap;
+}
 .ad-swatch {
   position: relative;
-  width: 44px;
-  height: 44px;
+  flex: none;
+  width: 30px;
+  height: 30px;
   border: 1.5px solid var(--line);
-  border-radius: 8px;
+  border-radius: 6px;
   cursor: pointer;
 }
 /* 색 고르기 창은 정사각형 전체를 덮는 투명한 입력이 열어 줌 */
@@ -340,7 +346,7 @@
 .ad-swatch::after {
   content: "";
   position: absolute;
-  top: 4px; left: 4px;
+  top: 3px; left: 3px;
   width: 7px; height: 7px;
   border-radius: 50%;
   background: var(--select-mark, #E5322D);
@@ -350,8 +356,8 @@
 }
 .ad-swatch.ad-changed::after { visibility: visible; }
 .ad-color-code {
-  width: 72px;
-  height: 26px;
+  width: 76px;
+  height: 30px;
   padding: 0 4px;
   border: 1px solid var(--line);
   border-radius: 6px;
@@ -368,9 +374,8 @@
 /* 색 상자 맨 왼쪽: 처음 보라색으로 되돌리기 (되돌릴 게 없으면 흐리게, 크기는 그대로) */
 .ad-color-reset {
   flex: none;
-  align-self: center;
-  width: 34px;
-  height: 34px;
+  width: 30px;
+  height: 30px;
   border: 1.5px solid var(--line);
   border-radius: 50%;
   background: #fff;

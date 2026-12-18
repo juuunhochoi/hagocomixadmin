@@ -2,7 +2,7 @@
  * 부스 정보 편집 페이지
  *  - 지도·검색·부스 정보 창은 본 사이트의 app.js 사본을 씀. 부스를 누르면 왼쪽에 편집 패널,
  *    오른쪽 아래에 본 사이트와 같은 부스 정보 창이 열리고 편집하는 대로 바로 다시 그려짐
- *  - 오른쪽 위: 사이트 색(지도 핵심색 / 즐겨찾기 / 선택). 즐겨찾기는 눌러 보기만 하는 테스트용(저장 안 함)
+ *  - 상단부 오른쪽: 사이트 색(지도 핵심색 / 즐겨찾기 / 선택). 즐겨찾기는 눌러 보기만 하는 테스트용(저장 안 함)
  *  - 기준본(base): 마지막으로 '저장'한 상태. 붉은 점은 기준본과 편집본(draft)이 다른 곳에 찍힘
  *  - 편집본은 입력할 때마다 이 브라우저(IndexedDB)에 임시 저장 → 새로고침해도 이어서 편집
  *  - 저장 버튼: 바뀐 내용을 zip 으로 내려받고(data.js + theme.css + 새 사진) 편집본을 기준본으로 삼음 → 붉은 점이 사라짐
@@ -868,8 +868,8 @@ ${derived(theme.mapInk).filter(([v]) => !v.startsWith("--ad-")).map(([v, c]) => 
     return new Blob([...parts, ...central, end], { type: "application/zip" });
   }
 
-  /* ---------- 오른쪽 위 색 고르기 ----------
-   * (오른쪽 위) 정사각형을 누르면 색 고르기 창, 아래 입력칸에는 RGB 코드(#545A9E 또는 84, 90, 158)를 직접 입력
+  /* ---------- 상단부(검색창 줄) 오른쪽 색 고르기 ----------
+   * 정사각형을 누르면 색 고르기 창, 아래 입력칸에는 RGB 코드(#545A9E 또는 84, 90, 158)를 직접 입력
    * 고르는 대로 지도에 바로 반영. 기준본과 다르면 정사각형 안쪽 왼쪽 위에 붉은 점 */
   const colorBox = document.createElement("div");
   colorBox.className = "ad-colors";
@@ -934,7 +934,7 @@ ${derived(theme.mapInk).filter(([v]) => !v.startsWith("--ad-")).map(([v, c]) => 
       swatch.classList.toggle("ad-changed", v !== baseTheme[t.key]);
     });
   }
-  document.body.appendChild(colorBox);
+  $("#searchPanel").appendChild(colorBox);   // 검색창이 있는 상단부 안, 오른쪽
   syncColors();
 
   /* ---------- 위치 맞추기 + app.js 시작 ---------- */
