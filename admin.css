@@ -20,10 +20,9 @@
   color: var(--ink);
   user-select: none;
 }
-.admin #map .booth.fav rect { fill: var(--map-bg); }
-.admin #map .booth.fav text { fill: var(--map-ink); }
-.admin #map .booth.fav:hover rect { fill: #f1f2fa; }
-.admin #map .booth.selected rect { fill: var(--select-fill, #FFE1E6); }
+
+/* 부스 정보 창(본 사이트의 하단 시트): 편집하는 대로 어떻게 보일지 오른쪽 아래에서 미리 보기 */
+.admin .sheet { left: auto; right: 16px; margin: 0; width: 420px; max-width: calc(100vw - var(--ad-rail) - 32px); }
 
 /* 수정한 부스: 지도 부스 왼쪽 위 작은 붉은 점 */
 #map .ad-dots { pointer-events: none; }
@@ -95,7 +94,7 @@
   color: var(--map-ink);
   transition: background .2s;
 }
-.ad-num:hover { background: #f1f2fa; }
+.ad-num:hover { background: var(--ad-tint, #f1f2fa); }
 .ad-num[aria-pressed="true"] { background: var(--select-fill, #FFE1E6); }   /* 지도에서 선택한 부스와 같은 연분홍 */
 /* 위탁판매: 세로 글씨, 세로로 긴 사각형 */
 .ad-num.zone {
@@ -146,7 +145,7 @@
 }
 .ad-tool svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2;
   stroke-linecap: round; stroke-linejoin: round; }
-.ad-tool:hover:not(:disabled) { background: #f1f2fa; }
+.ad-tool:hover:not(:disabled) { background: var(--ad-tint, #f1f2fa); }
 .ad-tool:disabled { opacity: .4; cursor: default; }
 /* 저장할 변경사항이 있을 때: 붉은색 */
 .ad-tool.save.dirty { background: var(--select-mark, #E5322D); border-color: var(--select-mark, #E5322D); color: #fff; }
@@ -202,7 +201,7 @@
   outline: none;
 }
 .ad-input:focus { border-color: var(--ink-soft); }
-.ad-input::placeholder { color: #b9bcdb; }
+.ad-input::placeholder { color: var(--ad-hint, #b9bcdb); }
 .ad-price { position: relative; }
 .ad-price .ad-input { padding-right: 28px; }
 .ad-price::after { content: "원"; position: absolute; right: 10px; top: 50%; transform: translateY(-50%); font-size: 13px; color: var(--ink-soft); }
@@ -227,7 +226,7 @@
   font-size: 18px;
   line-height: 1;
 }
-.ad-del:hover { background: #f1f2fa; color: var(--ink); }
+.ad-del:hover { background: var(--ad-tint, #f1f2fa); color: var(--ink); }
 
 /* 작가 목록 */
 .ad-authors { display: flex; flex-direction: column; gap: 6px; }
@@ -241,7 +240,7 @@
   flex: none;
   border: 1.5px dashed var(--line);
   border-radius: 10px;
-  background: #f7f7fc center / cover no-repeat;
+  background: var(--ad-faint, #f7f7fc) center / cover no-repeat;
   display: grid;
   place-items: center;
   cursor: pointer;
@@ -253,7 +252,7 @@
 }
 .ad-drop.has-img { border-style: solid; }
 .ad-drop.has-img .ad-drop-hint { visibility: hidden; }
-.ad-drop.over { border-color: var(--ink); background-color: #eceefa; }
+.ad-drop.over { border-color: var(--ink); background-color: var(--ad-over, #eceefa); }
 .ad-drop.busy::after { content: "줄이는 중…"; position: absolute; inset: 0; display: grid; place-items: center; background: rgba(255,255,255,.8); color: var(--ink); }
 .ad-drop input { display: none; }
 .ad-drop .ad-img-del {
@@ -311,3 +310,76 @@
   .ad-num { width: 60px; height: 54px; font-size: 24px; }
   .ad-num.zone { font-size: 19px; }
 }
+
+/* ───────────── 오른쪽 위 사이트 색 (지도 / 즐겨찾기 / 선택) ─────────────
+ * 칸 크기는 모두 고정: 색·글·붉은 점이 바뀌어도 크기·위치가 움직이지 않음 */
+.ad-colors {
+  position: fixed;
+  right: 16px;
+  top: calc(env(safe-area-inset-top) + 12px);
+  z-index: 33;   /* 검색창(30) 위 */
+  display: flex;
+  gap: 10px;
+  padding: 10px 12px;
+  background: #fff;
+  border-radius: 14px;
+  box-shadow: var(--shadow);
+}
+.ad-color { width: 72px; display: flex; flex-direction: column; align-items: center; gap: 5px; }
+.ad-color-label { font-size: 11.5px; font-weight: 700; color: var(--ink-soft); line-height: 1; }
+.ad-swatch {
+  position: relative;
+  width: 44px;
+  height: 44px;
+  border: 1.5px solid var(--line);
+  border-radius: 8px;
+  cursor: pointer;
+}
+/* 색 고르기 창은 정사각형 전체를 덮는 투명한 입력이 열어 줌 */
+.ad-swatch input[type="color"] { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; border: 0; padding: 0; }
+.ad-swatch::after {
+  content: "";
+  position: absolute;
+  top: 4px; left: 4px;
+  width: 7px; height: 7px;
+  border-radius: 50%;
+  background: var(--select-mark, #E5322D);
+  box-shadow: 0 0 0 1.5px #fff;   /* 붉은색 위에서도 보이게 */
+  pointer-events: none;
+  visibility: hidden;
+}
+.ad-swatch.ad-changed::after { visibility: visible; }
+.ad-color-code {
+  width: 72px;
+  height: 26px;
+  padding: 0 4px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: #fff;
+  font: inherit;
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  color: var(--ink);
+  outline: none;
+}
+.ad-color-code:focus { border-color: var(--ink-soft); }
+.ad-color-code.bad { border-color: var(--select-mark, #E5322D); }   /* 아직 올바른 코드가 아님 (테두리 색만) */
+/* 색 상자 맨 왼쪽: 처음 보라색으로 되돌리기 (되돌릴 게 없으면 흐리게, 크기는 그대로) */
+.ad-color-reset {
+  flex: none;
+  align-self: center;
+  width: 34px;
+  height: 34px;
+  border: 1.5px solid var(--line);
+  border-radius: 50%;
+  background: #fff;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  color: var(--ink);
+}
+.ad-color-reset svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.2;
+  stroke-linecap: round; stroke-linejoin: round; }
+.ad-color-reset:hover:not(:disabled) { background: var(--ad-tint, #f1f2fa); }
+.ad-color-reset:disabled { opacity: .4; cursor: default; }

@@ -18,10 +18,12 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## 구조
 
 - `admin.js`가 IndexedDB(`bookfair-admin`)의 편집본으로 `BOOTHS`를 고친 뒤 `app.js`를 동적으로 불러옴(먼저 데이터를 바꿔야 지도·검색이 그 내용으로 만들어짐). 이미지 경로는 편집본에서 `assets/...` 또는 새 사진 `img:아이디`(Blob은 IndexedDB), 화면용 `BOOTHS`에는 `blob:` 주소로 바꿔 넣음.
-- app.js 연결 고리: `window.BOOTH_SELECT_HOOK`(있으면 하단 시트 대신 호출), `window.BOOTH_DESELECT_HOOK`, `window.MAP_LEFT_INSET`(지도 가운데 맞춤에서 왼쪽 패널 폭 제외), `window.APP = { selectBooth, deselect }`.
+- app.js 연결 고리: `window.BOOTH_SELECT_HOOK`(부스 정보 창을 연 뒤 편집 패널도 열기), `window.BOOTH_DESELECT_HOOK`, `window.MAP_LEFT_INSET`(지도 가운데 맞춤에서 왼쪽 패널 폭 제외), `window.FAV_TEST_ONLY`(즐겨찾기를 저장하지 않음, 테스트용), `window.APP = { selectBooth, deselect, refreshSheet }`.
+- 부스 정보 창(본 사이트 하단 시트)은 오른쪽 아래에 미리 보기로 뜨고, 편집할 때마다 `APP.refreshSheet()`로 다시 그림.
 - 기준본(`base`, 마지막 저장 상태)과 편집본(`draft`)을 비교해 붉은 점(지도·번호 상자·편집 칸)을 찍음. 작품은 `_o`(기준본에서의 순서, 새 작품 -1)로 원래 작품과 비교하며, `_o`는 `clean()`으로 비교·저장 때 뺌.
-- 저장 버튼: `buildPayload()`(data.js 글 + 새 사진 `uploads`) → `saveToServer()` → 성공하면 편집본이 기준본이 됨. **`saveToServer`는 아직 비어 있음(서버 없음)**: 기준본은 지금 IndexedDB `base`에만 저장됨.
+- 저장 버튼(서버 없음): `buildFiles()` → `downloadZip()`으로 zip을 내려받고 편집본이 기준본이 됨(IndexedDB `base`/`themeBase`). zip은 **본 사이트(practice) 저장소 맨 위 폴더 기준 경로**: `data.js` 전체, `theme.css`, 새로 올린 사진만(`assets/{booths|covers}/NN-아이디.webp`). 본 사이트에 풀어 덮어쓰고 커밋하면 반영.
 - 뒤로가기 버튼: `undoStack`(0.8초 안 연속 입력은 하나로 묶음). 저장하면 비움. 새 사진은 되살릴 수 있게 바로 지우지 않고 `gcImages()`가 저장·시작 때 정리.
+- 사이트 색(오른쪽 아래): `theme`/`baseTheme`(`mapInk`=--map-ink, `fav`=--fav, `selectFill`=--select-fill)을 CSS 변수로 바로 적용. 지도 핵심색에서 `--ink`·`--ink-soft`·`--line`·`--chip`·`--avatar`·`--map-zone`(+편집 사이트 전용 `--ad-*`)을 흰색과 섞어 만듦(`DERIVED`, 기본색 #545A9E면 원래 값). 색 상자는 오른쪽 위. 저장·뒤로가기·붉은 점은 부스 데이터와 같이 동작(되돌리기 기록은 `{d: draft, t: theme}`). 처음 값은 `theme.css`(본 사이트와 같은 파일, styles.css 다음에 읽음)에서 읽고, 저장하면 `theme.css`로 내보냄.
 - 사진은 144×144 / 300×450, WebP 0.8(안 되면 JPEG)로 줄임. 새 사진 경로는 `assets/{booths|covers}/NN-아이디.webp`(위탁은 `c-…`).
 
 ## 작업 규칙

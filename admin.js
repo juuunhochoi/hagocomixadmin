@@ -1,9 +1,12 @@
 /* =========================================================
  * 부스 정보 편집 페이지
- *  - 지도·검색은 본 사이트의 app.js 를 그대로 씀 (부스를 누르면 하단 시트 대신 편집 패널이 열림)
+ *  - 지도·검색·부스 정보 창은 본 사이트의 app.js 사본을 씀. 부스를 누르면 왼쪽에 편집 패널,
+ *    오른쪽 아래에 본 사이트와 같은 부스 정보 창이 열리고 편집하는 대로 바로 다시 그려짐
+ *  - 오른쪽 위: 사이트 색(지도 핵심색 / 즐겨찾기 / 선택). 즐겨찾기는 눌러 보기만 하는 테스트용(저장 안 함)
  *  - 기준본(base): 마지막으로 '저장'한 상태. 붉은 점은 기준본과 편집본(draft)이 다른 곳에 찍힘
  *  - 편집본은 입력할 때마다 이 브라우저(IndexedDB)에 임시 저장 → 새로고침해도 이어서 편집
- *  - 저장 버튼: 편집본을 서버로 보내고(saveToServer, 아직 서버 없음) 기준본으로 삼음 → 붉은 점이 사라짐
+ *  - 저장 버튼: 바뀐 내용을 zip 으로 내려받고(data.js + theme.css + 새 사진) 편집본을 기준본으로 삼음 → 붉은 점이 사라짐
+ *    zip 은 본 사이트(practice) 저장소 맨 위 폴더와 같은 구조 → 거기에 풀어 덮어쓰고 커밋하면 반영
  *  - 뒤로가기 버튼: 마지막 편집을 하나씩 되돌림 (저장하면 그 전으로는 못 돌아감)
  *  - 사진은 본 사이트와 같은 크기로 자동으로 줄여 저장
  *    (부스 대표사진 144×144, 작품 표지 300×450, WebP 품질 0.8 / WebP를 못 만드는 브라우저는 JPEG)
@@ -40,16 +43,66 @@
    * draft: data.js 의 BOOTHS 와 같은 모양. 이미지 경로는 저장소 기준("assets/...")이고,
    *        새로 올린 사진은 "img:아이디" (실제 파일은 IndexedDB 의 같은 키에 Blob 으로)
    * BOOTHS(화면용): app.js 가 읽는 배열. draft 를 이 페이지 기준 주소(assets/…, blob:)로 바꿔 넣음 */
-  // 기준본: 서버 저장이 생기기 전까지는 이 브라우저에 둠. 없으면 data.js.
-  //  (서버 저장을 붙이면 배포된 data.js 가 곧 기준본이므로 로컬 "base" 는 없애도 됨)
+  // 기준본: 마지막으로 저장(zip 내려받기)한 상태. 이 브라우저에 두며, 없으면 data.js.
   let base = (await idbGet("base").catch(() => null)) || JSON.parse(JSON.stringify(BOOTHS));
   let draft = (await idbGet("draft").catch(() => null)) || JSON.parse(JSON.stringify(base));
   // 작품마다 _o: 기준본에서 몇 번째 작품이었는지 (새로 추가한 작품은 -1). 순서를 바꿔도 원래 작품과 비교하려고 씀.
-  // 편집 페이지 안에서만 쓰고, 비교·서버로 보낼 때는 빼고 다룸(clean)
+  // 편집 페이지 안에서만 쓰고, 비교·내보낼 때는 빼고 다룸(clean)
   const resetOrigins = () => draft.forEach((b) => (b.works || []).forEach((w, i) => { w._o = i; }));
   draft.forEach((b) => (b.works || []).forEach((w, i) => { if (w._o === undefined) w._o = i; }));
   const clean = (x) => JSON.stringify(x, (k, v) => (k === "_o" ? undefined : v));
-  const dirty = () => clean(draft) !== clean(base);
+
+  /* ---------- 사이트 색: 지도 핵심색 / 즐겨찾기 / 선택 ----------
+   * 기준본·편집본이 부스 데이터와 따로 있고(themeBase / theme), 저장·뒤로가기·붉은 점은 부스 데이터와 똑같이 동작.
+   * 화면에는 CSS 변수로 바로 반영. 처음 값: 저장한 적 있으면 그 값 → theme.css(본 사이트와 같은 파일) 값
+   * 저장하면 theme.css 로 내보냄 → 본 사이트가 styles.css 다음에 읽어 색을 덮어씀 */
+  const THEME_KEYS = [
+    { key: "mapInk", css: "--map-ink", label: "지도" },
+    { key: "fav", css: "--fav", label: "즐겨찾기" },
+    { key: "selectFill", css: "--select-fill", label: "선택" },
+  ];
+  // "#545A9E", "545a9e", "#abc", "rgb(84, 90, 158)", "84, 90, 158", "84 90 158" → "#545A9E" (아니면 null)
+  function parseColor(str) {
+    const v = String(str || "").trim();
+    let m = /^#?([0-9a-f]{3})$/i.exec(v);
+    if (m) return "#" + m[1].split("").map((c) => c + c).join("").toUpperCase();
+    m = /^#?([0-9a-f]{6})$/i.exec(v);
+    if (m) return "#" + m[1].toUpperCase();
+    m = /^(?:rgb\s*\()?\s*(\d{1,3})\s*[,\s]\s*(\d{1,3})\s*[,\s]\s*(\d{1,3})\s*\)?$/i.exec(v);
+    if (m && m.slice(1).every((x) => Number(x) <= 255)) {
+      return "#" + m.slice(1).map((x) => Number(x).toString(16).padStart(2, "0")).join("").toUpperCase();
+    }
+    return null;
+  }
+  const rootCss = getComputedStyle(document.documentElement);
+  const cssTheme = Object.fromEntries(THEME_KEYS.map((t) => [t.key, parseColor(rootCss.getPropertyValue(t.css)) || "#000000"]));
+  let baseTheme = (await idbGet("themeBase").catch(() => null)) || { ...cssTheme };
+  let theme = (await idbGet("themeDraft").catch(() => null)) || { ...baseTheme };
+  // 지도 핵심색에서 나머지 화면 색(검색창·편집 패널·버튼 등의 글씨·선·바탕)을 흰색과 섞어 만듦.
+  //  기본색(#545A9E)일 때는 styles.css 의 원래 값을 그대로 씀 → 색을 안 바꾸면 화면이 전과 똑같음
+  const DEFAULT_INK = "#545A9E";
+  const DEFAULT_THEME = { mapInk: DEFAULT_INK, fav: "#FF8A3D", selectFill: "#FFE1E6" };   // 처음 보라색 사이트 색 (styles.css)
+  const DERIVED = [   // [CSS 변수, 핵심색 비율, 기본색일 때 원래 값]
+    ["--ink", 1, "#575C9E"],
+    ["--ink-soft", 0.66, "#8A8FC2"],
+    ["--avatar", 0.29, "#CDD0E3"],
+    ["--line", 0.28, "#CFD1E6"],
+    ["--chip", 0.2, "#DCDEEE"],
+    ["--map-zone", 0.34, "#C7C6DD"],
+    ["--ad-tint", 0.08, "#F1F2FA"],   // 편집 사이트: 마우스를 올렸을 때 옅은 바탕
+    ["--ad-faint", 0.04, "#F7F7FC"],  // 편집 사이트: 빈 사진 칸 바탕
+    ["--ad-over", 0.12, "#ECEEFA"],   // 편집 사이트: 사진을 끌어 올렸을 때 바탕
+    ["--ad-hint", 0.4, "#B9BCDB"],    // 편집 사이트: 입력칸 안내 글씨
+  ];
+  const mixWhite = (hex, t) => "#" + [1, 3, 5].map((i) =>
+    Math.round(parseInt(hex.slice(i, i + 2), 16) * t + 255 * (1 - t)).toString(16).padStart(2, "0")).join("").toUpperCase();
+  const derived = (ink) => DERIVED.map(([v, t, orig]) => [v, ink === DEFAULT_INK ? orig : mixWhite(ink, t)]);
+  const themeVars = () => [...THEME_KEYS.map((t) => [t.css, theme[t.key]]), ...derived(theme.mapInk)];
+  const applyTheme = () => themeVars().forEach(([v, c]) => document.documentElement.style.setProperty(v, c));
+  applyTheme();
+  const themeDirty = () => THEME_KEYS.some((t) => theme[t.key] !== baseTheme[t.key]);
+
+  const dirty = () => clean(draft) !== clean(base) || themeDirty();
   const blobUrls = new Map();   // "img:..." → blob: 주소
   for (const k of (await idbKeys().catch(() => [])) || []) {
     if (typeof k !== "string" || !k.startsWith("img:")) continue;
@@ -92,15 +145,16 @@
   function persistDraft() {
     clearTimeout(saveTimer);
     saveTimer = setTimeout(async () => {
-      try { await idbSet("draft", draft); setStatus(dirty() ? "임시 저장됨" : ""); }
+      try { await idbSet("draft", draft); await idbSet("themeDraft", theme); setStatus(dirty() ? "임시 저장됨" : ""); }
       catch (_) { setStatus("임시 저장 실패"); }
     }, 400);
   }
 
-  // 되돌리기 기록: 바뀌기 직전 편집본(JSON). 0.8초 안에 이어진 입력(타자 등)은 한 번으로 묶음
+  // 되돌리기 기록: 바뀌기 직전 편집본+색(JSON). 0.8초 안에 이어진 입력(타자, 색 고르기 등)은 한 번으로 묶음
   const undoStack = [];
   const UNDO_MAX = 200;
-  let lastSnap = JSON.stringify(draft), lastAt = 0;
+  const snap = () => JSON.stringify({ d: draft, t: theme });
+  let lastSnap = snap(), lastAt = 0;
   function record() {
     const now = Date.now();
     if (now - lastAt > 800) {
@@ -108,12 +162,13 @@
       if (undoStack.length > UNDO_MAX) undoStack.shift();
     }
     lastAt = now;
-    lastSnap = JSON.stringify(draft);
+    lastSnap = snap();
   }
 
   function changed(no) {
     record();
     syncDisplay(no);
+    if (window.APP) { window.APP.refreshSheet(); window.APP.reindex(); }   // 부스 정보 창·검색에 바로 반영
     markEdited(no);
     if (refreshMarks) refreshMarks();
     setStatus("임시 저장 중…");
@@ -121,9 +176,22 @@
     syncTools();
   }
 
+  // 색을 바꿨을 때
+  function themeChanged() {
+    record();
+    applyTheme();
+    syncColors();
+    setStatus("임시 저장 중…");
+    persistDraft();
+    syncTools();
+  }
+
   // 화면 전체를 편집본에 다시 맞춤 (되돌리기·저장 뒤)
   function refreshAll() {
+    applyTheme();
+    syncColors();
     draft.forEach((b) => { syncDisplay(b.no); markEdited(b.no); });
+    if (window.APP) { window.APP.refreshSheet(); window.APP.reindex(); }
     if (openNo != null) {
       const keep = els.body.scrollTop;
       renderPanel(openNo);
@@ -171,12 +239,13 @@
     let src;
     try { src = await createImageBitmap(file); }
     catch (_) {
+      const url = URL.createObjectURL(file);
       src = await new Promise((res, rej) => {
         const img = new Image();
         img.onload = () => res(img);
         img.onerror = () => rej(new Error("decode"));
-        img.src = URL.createObjectURL(file);
-      });
+        img.src = url;
+      }).finally(() => URL.revokeObjectURL(url));
     }
     const sw = src.width, sh = src.height;
     const scale = Math.max(w / sw, h / sh);
@@ -638,28 +707,33 @@
   // 뒤로가기: 바로 전 편집으로
   undoBtn.addEventListener("click", () => {
     if (!undoStack.length) return;
-    draft = JSON.parse(undoStack.pop());
-    lastSnap = JSON.stringify(draft);
+    const st = JSON.parse(undoStack.pop());
+    draft = st.d;
+    theme = st.t;
+    lastSnap = snap();
     lastAt = 0;
     refreshAll();
     setStatus("임시 저장 중…");
     persistDraft();
   });
 
-  // 저장하기: 서버로 보내고, 성공하면 지금 편집본을 기준본으로 → 붉은 점이 모두 사라짐
+  // 저장하기: zip 을 내려받고, 지금 편집본을 기준본으로 → 붉은 점이 모두 사라짐
   saveBtn.addEventListener("click", async () => {
     if (saving || !dirty()) return;
     saving = true;
     syncTools();
     setStatus("저장 중…");
     try {
-      await saveToServer(await buildPayload());
+      await downloadZip(await buildFiles());
       base = JSON.parse(clean(draft));
       resetOrigins();   // 이제 기준본의 순서가 곧 원래 순서
+      baseTheme = { ...theme };
       await idbSet("base", base);
       await idbSet("draft", draft);
+      await idbSet("themeBase", baseTheme);
+      await idbSet("themeDraft", theme);
       undoStack.length = 0;   // 저장한 시점 이전으로는 되돌리지 않음
-      lastSnap = JSON.stringify(draft);
+      lastSnap = snap();
       lastAt = 0;
       gcImages();
       setStatus("저장됨");
@@ -672,27 +746,38 @@
     }
   });
 
-  /* ---------- 서버로 보낼 내용 만들기 ----------
-   * dataJs: data.js 전체 글 (지금 data.js 와 같은 모양: 한 줄에 부스 하나, ", " / ": " 띄어쓰기)
-   * uploads: 새로 올린 사진들 [{ path, blob }]. 이미 저장소에 있는 사진은 경로를 그대로 둠
-   *   새 사진 경로: assets/booths/NN-아이디.webp, assets/covers/NN-아이디.webp (위탁판매는 NN 자리에 c) */
+  // 저장(zip 내려받기)하지 않은 변경사항이 있는데 탭을 닫거나 새로고침·다른 주소로 가려 하면 확인 창을 띄움
+  //  (요즘 브라우저는 보안상 글을 직접 정하지 못하고 "변경사항이 저장되지 않을 수 있습니다" 같은 자체 문구를 보여 줌)
+  window.addEventListener("beforeunload", (e) => {
+    if (!dirty() || saving) return;
+    e.preventDefault();
+    e.returnValue = "저장되지 않을 수 있습니다.";   // 예전 브라우저용
+    return e.returnValue;
+  });
+
+  /* ---------- 저장 zip 에 넣을 파일 만들기 ----------
+   * 본 사이트(practice) 저장소 맨 위 폴더 기준 경로로 만듦 → 거기에 풀어 덮어쓰면 그대로 적용
+   *  - data.js: 부스 데이터 전체 (지금 data.js 와 같은 모양: 한 줄에 부스 하나, ", " / ": " 띄어쓰기)
+   *  - theme.css: 사이트 색 (지도 핵심색 / 즐겨찾기 / 선택)
+   *  - 새로 올린 사진만: assets/booths/NN-아이디.webp, assets/covers/NN-아이디.webp (위탁판매는 NN 자리에 c)
+   *    이미 저장소에 있는 사진은 경로를 그대로 두므로 넣지 않음 */
   const ser = (v) => Array.isArray(v) ? `[${v.map(ser).join(", ")}]`
     : v && typeof v === "object" ? `{${Object.entries(v).map(([k, x]) => `${JSON.stringify(k)}: ${ser(x)}`).join(", ")}}`
     : JSON.stringify(v);
   const extOf = (blob) => (blob.type === "image/jpeg" ? "jpg" : blob.type === "image/png" ? "png" : "webp");
 
-  async function buildPayload() {
-    const uploads = [];
+  async function buildFiles() {
+    const files = [];   // { name, blob }
     const placed = new Map();   // img:아이디 → 경로 (같은 사진은 한 번만)
     const place = async (ref, dir, tag) => {
       if (!ref || !ref.startsWith("img:")) return ref;
       if (placed.has(ref)) return placed.get(ref);
       const blob = await idbGet(ref);
       if (!blob) throw new Error("사진을 찾을 수 없어요 (" + ref + ")");
-      const path = `assets/${dir}/${tag}-${ref.slice(4)}.${extOf(blob)}`;
-      uploads.push({ path, blob });
-      placed.set(ref, path);
-      return path;
+      const name = `assets/${dir}/${tag}-${ref.slice(4)}.${extOf(blob)}`;
+      files.push({ name, blob });
+      placed.set(ref, name);
+      return name;
     };
     const out = [];
     for (const b of draft) {
@@ -713,22 +798,144 @@
     const header = (await (await fetch("data.js")).text()).split("const BOOTHS")[0]
       .replace(/\n\/\/ 편집 페이지에서 (내보냄|저장함):.*$/gm, "").trimEnd();
     const dataJs = `${header}\n// 편집 페이지에서 저장함: ${new Date().toLocaleString("ko-KR")}\n\nconst BOOTHS = [\n${out.map((b) => `  ${ser(b)},`).join("\n")}\n];\n`;
-    return { dataJs, uploads };
+    const themeCss =
+`/* =========================================================
+ * 사이트 색 — 편집 사이트(hagocomixadmin)에서 저장함: ${new Date().toLocaleString("ko-KR")}
+ *  - styles.css 다음에 읽어서 같은 이름의 색을 덮어씀
+ *  - --map-ink: 지도 핵심색 / --fav: 즐겨찾기 / --select-fill: 선택한 부스
+ * ========================================================= */
+:root {
+${THEME_KEYS.map((t) => `  ${t.css}: ${theme[t.key]};`).join("\n")}
+  /* 아래는 지도 핵심색에서 자동으로 만든 화면 색 (검색창·목록·버튼 등) */
+${derived(theme.mapInk).filter(([v]) => !v.startsWith("--ad-")).map(([v, c]) => `  ${v}: ${c};`).join("\n")}
+}
+`;
+    files.unshift(
+      { name: "data.js", blob: new Blob([dataJs], { type: "text/javascript" }) },
+      { name: "theme.css", blob: new Blob([themeCss], { type: "text/css" }) },
+    );
+    return files;
   }
 
-  /* ---------- 서버 저장 (아직 없음) ----------
-   * 서버가 생기면 여기만 채우면 됨. 예:
-   *   const form = new FormData();
-   *   form.append("dataJs", payload.dataJs);
-   *   payload.uploads.forEach((u) => form.append("files", u.blob, u.path));
-   *   const r = await fetch("/api/save", { method: "POST", body: form, credentials: "include" });
-   *   if (!r.ok) throw new Error(await r.text());
-   * 서버(예: Vercel 함수)는 uploads 와 data.js 를 저장소에 커밋 → 재배포되면 본 사이트에 반영
-   * 지금은 아무 데도 보내지 않고 성공으로 처리 (기준본은 이 브라우저에만 저장됨) */
-  async function saveToServer(payload) {
-    void payload;
-    return { ok: true };
+  async function downloadZip(files) {
+    const zip = await makeZip(files);
+    const d = new Date(), p = (n) => String(n).padStart(2, "0");
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(zip);
+    a.download = `hagocomix-${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}.zip`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10000);
   }
+
+  // 압축 없이 묶기만 하는 zip (사진은 이미 압축돼 있음). 파일 이름은 UTF-8
+  const CRC = (() => {
+    const t = new Uint32Array(256);
+    for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; }
+    return t;
+  })();
+  const crc32 = (u8) => { let c = 0xffffffff; for (let i = 0; i < u8.length; i++) c = CRC[(c ^ u8[i]) & 0xff] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
+  async function makeZip(files) {
+    const enc = new TextEncoder();
+    const d = new Date();
+    const time = (d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1);
+    const date = ((d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate();
+    const parts = [], central = [];
+    let offset = 0;
+    for (const f of files) {
+      const name = enc.encode(f.name);
+      const data = new Uint8Array(await f.blob.arrayBuffer());
+      const crc = crc32(data);
+      const local = new DataView(new ArrayBuffer(30));
+      local.setUint32(0, 0x04034b50, true); local.setUint16(4, 20, true); local.setUint16(6, 0x0800, true);
+      local.setUint16(8, 0, true); local.setUint16(10, time, true); local.setUint16(12, date, true);
+      local.setUint32(14, crc, true); local.setUint32(18, data.length, true); local.setUint32(22, data.length, true);
+      local.setUint16(26, name.length, true); local.setUint16(28, 0, true);
+      parts.push(local, name, data);
+      const c = new DataView(new ArrayBuffer(46));
+      c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true); c.setUint16(6, 20, true); c.setUint16(8, 0x0800, true);
+      c.setUint16(10, 0, true); c.setUint16(12, time, true); c.setUint16(14, date, true);
+      c.setUint32(16, crc, true); c.setUint32(20, data.length, true); c.setUint32(24, data.length, true);
+      c.setUint16(28, name.length, true); c.setUint32(42, offset, true);
+      central.push(c, name);
+      offset += 30 + name.length + data.length;
+    }
+    const csize = central.reduce((s, p) => s + p.byteLength, 0);
+    const end = new DataView(new ArrayBuffer(22));
+    end.setUint32(0, 0x06054b50, true); end.setUint16(8, files.length, true); end.setUint16(10, files.length, true);
+    end.setUint32(12, csize, true); end.setUint32(16, offset, true);
+    return new Blob([...parts, ...central, end], { type: "application/zip" });
+  }
+
+  /* ---------- 오른쪽 위 색 고르기 ----------
+   * (오른쪽 위) 정사각형을 누르면 색 고르기 창, 아래 입력칸에는 RGB 코드(#545A9E 또는 84, 90, 158)를 직접 입력
+   * 고르는 대로 지도에 바로 반영. 기준본과 다르면 정사각형 안쪽 왼쪽 위에 붉은 점 */
+  const colorBox = document.createElement("div");
+  colorBox.className = "ad-colors";
+  colorBox.setAttribute("aria-label", "사이트 색");
+  // 맨 왼쪽: 처음 보라색 값으로 되돌리기 (뒤로가기로 다시 되돌릴 수 있음)
+  const resetBtn = document.createElement("button");
+  resetBtn.type = "button";
+  resetBtn.className = "ad-color-reset";
+  resetBtn.title = "처음 색으로";
+  resetBtn.setAttribute("aria-label", "사이트 색을 처음 보라색으로 되돌리기");
+  resetBtn.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4v4.5h4.5"/></svg>';
+  resetBtn.addEventListener("click", () => {
+    if (THEME_KEYS.every((t) => theme[t.key] === DEFAULT_THEME[t.key])) return;
+    theme = { ...theme, ...DEFAULT_THEME };
+    themeChanged();
+  });
+  colorBox.appendChild(resetBtn);
+  const colorEls = THEME_KEYS.map((t) => {
+    const item = document.createElement("div");
+    item.className = "ad-color";
+    item.innerHTML = `<span class="ad-color-label">${t.label}</span>` +
+      `<label class="ad-swatch" title="${t.label} 색 고르기"><input type="color" aria-label="${t.label} 색 고르기"></label>` +
+      `<input class="ad-color-code" type="text" spellcheck="false" autocomplete="off" maxlength="24" aria-label="${t.label} 색 RGB 코드">`;
+    const swatch = item.querySelector(".ad-swatch");
+    const picker = item.querySelector('input[type="color"]');
+    const code = item.querySelector(".ad-color-code");
+    picker.addEventListener("input", () => {
+      theme[t.key] = parseColor(picker.value);
+      code.value = theme[t.key];
+      themeChanged();
+    });
+    // 입력하는 동안: 올바른 코드가 되는 순간 바로 반영 (글은 그대로 둠). 다 쓰고 나가면 #RRGGBB 로 정리
+    //  세 자리(#abc)는 여섯 자리를 치는 도중에도 맞아 버리므로, 입력을 마칠 때만 받음
+    const short = (v) => /^#?[0-9a-f]{3}$/i.test(v.trim());
+    const take = (hex) => {
+      if (!hex || hex === theme[t.key]) return;
+      theme[t.key] = hex;
+      themeChanged();
+    };
+    code.addEventListener("input", () => {
+      const hex = short(code.value) ? null : parseColor(code.value);
+      code.classList.toggle("bad", !hex && !short(code.value) && code.value.trim() !== "");
+      take(hex);
+    });
+    const tidy = () => {
+      take(parseColor(code.value));
+      code.value = theme[t.key];
+      code.classList.remove("bad");
+    };
+    code.addEventListener("blur", tidy);
+    code.addEventListener("keydown", (e) => { if (e.key === "Enter") { tidy(); code.blur(); } });
+    colorBox.appendChild(item);
+    return { t, swatch, picker, code };
+  });
+  function syncColors() {
+    resetBtn.disabled = THEME_KEYS.every((t) => theme[t.key] === DEFAULT_THEME[t.key]);
+    colorEls.forEach(({ t, swatch, picker, code }) => {
+      const v = theme[t.key];
+      swatch.style.background = v;
+      picker.value = v.toLowerCase();
+      if (document.activeElement !== code) { code.value = v; code.classList.remove("bad"); }
+      swatch.classList.toggle("ad-changed", v !== baseTheme[t.key]);
+    });
+  }
+  document.body.appendChild(colorBox);
+  syncColors();
 
   /* ---------- 위치 맞추기 + app.js 시작 ---------- */
 
@@ -740,6 +947,7 @@
     return rail + panel > vw * 0.6 ? rail : rail + panel;   // 모바일처럼 패널이 화면 대부분을 덮으면 탭만큼만
   };
   window.BOOTH_SELECT_HOOK = openPanel;
+  window.FAV_TEST_ONLY = true;   // 즐겨찾기는 눌러 보기만 (저장 안 함)
   window.BOOTH_DESELECT_HOOK = closePanel;
 
   const s = document.createElement("script");

@@ -45,7 +45,9 @@
   const FAV_KEY = "bookfair-favorites-v1";
   // bought: 즐겨찾기한 작품 중 "샀어요" 체크한 것 (작품 키)
   const fav = { booths: new Set(), works: new Set(), bought: new Set() };
-  try {
+  // 편집 사이트: 즐겨찾기는 눌러 보고 꺼 보는 테스트용 — 저장하지 않고 새로고침하면 비워짐
+  const FAV_TEST_ONLY = !!window.FAV_TEST_ONLY;
+  if (!FAV_TEST_ONLY) try {
     const saved = JSON.parse(localStorage.getItem(FAV_KEY) || "{}");
     (saved.booths || []).forEach((n) => fav.booths.add(n));
     (saved.works || []).forEach((k) => fav.works.add(k));
@@ -66,6 +68,7 @@
 
   function saveFav() {
     fav.bought.forEach((k) => { if (!fav.works.has(k)) fav.bought.delete(k); });   // 즐겨찾기에서 빠진 작품은 구매 체크도 지움
+    if (FAV_TEST_ONLY) return;
     try {
       localStorage.setItem(FAV_KEY, JSON.stringify({ booths: [...fav.booths], works: [...fav.works], bought: [...fav.bought] }));
     } catch (_) {}
@@ -443,20 +446,6 @@
   function selectBooth(no) {
     const booth = boothByNo.get(no);
     if (!booth) return;
-    // 편집 페이지: 하단 시트 대신 편집 패널을 엶 (지도 표시·이동만 함께)
-    if (window.BOOTH_SELECT_HOOK) {
-      clearMulti();
-      backTo = null;
-      authorName = null;
-      els.sheetBack.hidden = true;
-      closeSheet();
-      if (selectedNo != null) markSelected(selectedNo, false);
-      selectedNo = no;
-      markSelected(no, true);
-      window.BOOTH_SELECT_HOOK(no);
-      focusBooth(no);
-      return;
-    }
     // 작가 화면에서 부스를 누르면 돌아갈 곳을 기억 (부스 → 다른 부스로 옮겨도 유지)
     if (authorKeys && authorName) {
       backTo = { name: authorName, nos: multiNos.slice(), scroll: els.works.scrollTop,
@@ -473,6 +462,7 @@
     els.works.scrollTop = 0;
     setExpanded(false);
     openSheet();
+    if (window.BOOTH_SELECT_HOOK) window.BOOTH_SELECT_HOOK(no);   // 편집 사이트: 부스 정보 창과 함께 편집 패널도 엶
     focusBooth(no);
     try { history.replaceState(null, "", `#${no}`); } catch (_) {}
   }
@@ -617,7 +607,7 @@
     authorKeys = [];
     booths.forEach((b) => (b.works || []).forEach((w, i) => {
       if (!isMine(b, w)) return;
-      els.works.appendChild(workCard(b, w, i, true));
+      els.works.appendChild(workCard(b, w, i));
       authorKeys.push(workKey(b.no, i));
     }));
     els.sheet.classList.toggle("compact", !authorKeys.length);
@@ -639,8 +629,8 @@
     multiNos.forEach((n) => boothEls.get(n)?.g.classList.toggle("multi", !all));
   }
 
-  // 작품 카드. withBooth: 카드 아래에 어느 부스인지 표시 (누르면 그 부스로 이동)
-  function workCard(booth, w, i, withBooth = false) {
+  // 작품 카드
+  function workCard(booth, w, i) {
     const key = workKey(booth.no, i);
     const item = document.createElement("article");
     item.className = "work";
@@ -692,14 +682,6 @@
       item.append(a);
     }
     item.append(p);
-    if (withBooth) {
-      const t = document.createElement("button");
-      t.type = "button";
-      t.className = "work-booth";
-      t.textContent = boothTag(booth.no);
-      t.addEventListener("click", () => selectBooth(booth.no));
-      item.append(t);
-    }
     return item;
   }
 
@@ -1260,7 +1242,8 @@
   /* =======================================================
    * 검색
    * ======================================================= */
-  const index = BOOTHS.map((b) => ({
+  // 편집 사이트에서 이름을 고치면 APP.reindex() 로 다시 만듦
+  const buildIndex = () => BOOTHS.map((b) => ({
     booth: b,
     no: String(b.no),
     name: norm(b.name),
@@ -1269,6 +1252,7 @@
       .filter(Boolean).map((a) => ({ name: a, n: norm(a), cho: choseong(norm(a)) })),
     works: (b.works || []).map((w) => ({ title: w.title, n: norm(w.title), cho: choseong(norm(w.title)) })),
   }));
+  let index = buildIndex();
 
   function search(raw) {
     const q = norm(raw);
@@ -1599,7 +1583,16 @@
   /* =======================================================
    * 시작
    * ======================================================= */
-  window.APP = { selectBooth, deselect };   // 편집 페이지(admin)에서 부스 선택에 씀
+  // 편집 사이트: 열린 부스 정보 창을 고친 데이터로 다시 그림 (보던 탭·스크롤은 그대로)
+  function refreshSheet() {
+    if (!els.sheet.classList.contains("open")) return;
+    const keep = els.works.scrollTop;
+    if (authorName && multiNos.length) renderAuthorSheet(authorName, multiNos);
+    else if (selectedNo != null) renderSheet(boothByNo.get(selectedNo));
+    else return;
+    els.works.scrollTop = keep;
+  }
+  window.APP = { selectBooth, deselect, refreshSheet, reindex: () => { index = buildIndex(); } };   // 편집 사이트(admin)에서 씀
   buildMap();
   onFavChange();
   fitView(false, true);

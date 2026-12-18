@@ -277,7 +277,6 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .works-head.booth-head button { padding: 0; border: 0; background: none; font: inherit; font-size: 13px;
   font-weight: 700; color: var(--ink); cursor: pointer; }
 .works-head.booth-head span { color: var(--ink-soft); }
-.work .work-booth { display: none; }   /* 부스별 칸 안에서는 부스 태그 생략 */
 .work.off { display: none; }           /* 부스 시트 '즐겨찾기' 탭에서 즐겨찾기 안 한 작품 */
 .works-head.works-empty { margin: 0; padding: 18px 0; font-weight: 500; text-align: center; }
 .sheet-tabs { flex: none; margin-top: 10px; }
@@ -348,8 +347,6 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .cover-img { background: #f3f3f8; }
 .cover-img img { width: 100%; height: 100%; object-fit: contain; display: block; }
 .work-author { font-size: 11px; color: var(--ink-soft); margin-top: 2px; }
-.work-booth { display: inline-block; margin-top: 4px; padding: 2px 8px; border: 0; border-radius: 999px;
-  background: var(--chip); color: var(--ink); font: inherit; font-size: 10.5px; font-weight: 600; cursor: pointer; }
 .work-price.muted { color: #aaa; font-weight: 500; }
 
 /* 위탁판매 구역 */
