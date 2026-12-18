@@ -2,10 +2,9 @@
  * 편집 페이지 전용 스타일 (styles.css 위에 덧씌움)
  *  - 지도·검색창은 본 사이트와 같음
  *  - 왼쪽: 부스 번호 탭(.ad-rail) + 부스 편집 패널(.ad-panel)
- *  - 번호 탭과 편집 패널은 검색창보다 위에 화면 맨 위부터 놓임. 검색창은 탭 폭만큼 오른쪽으로 비켜 남은 폭 가운데에 놓임
+ *  - 번호 탭과 편집 패널은 검색창보다 위에 화면 맨 위부터 놓임. 검색창 줄은 화면 가운데(좁으면 탭과 색 칸 사이)
  * ========================================================= */
 :root { --ad-rail: 90px; --ad-panel: 380px; }
-.admin .search-panel { padding-left: calc(var(--ad-rail) + 16px); }
 
 /* 편집 페이지에서는 즐겨찾기를 쓰지 않음: 버튼 자리에 'admin' 표시 */
 .admin #favBtn { display: none; }
@@ -315,8 +314,14 @@
  *  - 검색창 줄과 같은 높이(40px)에 한 줄로: [되돌리기] [■ 코드] [■ 코드] [■ 코드], 이름은 각 칸 위에 작게
  *  - 상단부 안에 absolute 로 얹어 상단부 높이는 그대로, 검색창은 오른쪽 여백만큼 비켜 남은 폭 가운데에
  *  - 칸 크기는 모두 고정: 색·글·붉은 점이 바뀌어도 크기·위치가 움직이지 않음 */
-.admin .search-panel { padding-right: calc(16px + var(--ad-colors-w)); }
-:root { --ad-colors-w: 420px; }
+/* 검색창 줄(최대 616px)은 화면 가운데에. 화면이 좁아 왼쪽 탭·오른쪽 색 칸과 겹치게 되면 그 사이에서 가능한 만큼 가운데로 */
+:root { --ad-colors-w: 420px; --ad-row: 616px; }
+.admin .search-panel {
+  --ad-pl: max(calc(var(--ad-rail) + 16px),
+                min(calc((100vw - var(--ad-row)) / 2), calc(100vw - var(--ad-row) - var(--ad-colors-w) - 16px)));
+  padding-left: var(--ad-pl);
+  padding-right: max(calc(16px + var(--ad-colors-w)), calc(100vw - var(--ad-pl) - var(--ad-row)));
+}
 .ad-colors {
   position: absolute;
   right: 16px;

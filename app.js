@@ -261,10 +261,13 @@
     if (!b) return;
     const s = Math.min(maxScale(), Math.max(view.s, FOCUS_SCALE));
     const top = headerH();
-    const bottom = vh() - sheetH();
+    let left = leftInset(), right = vw(), bottom = vh() - sheetH();
+    // 편집 사이트: 부스 정보 창이 오른쪽 아래 일부만 덮으므로, 편집 패널과 그 창 사이 빈 곳(세로는 화면 아래까지) 가운데로
+    const sr = window.MAP_LEFT_INSET && els.sheet.classList.contains("open") && els.sheet.getBoundingClientRect();
+    if (sr && sr.left - left >= 320) { right = sr.left; bottom = vh() - 16; }
     const cx = b.x - MAP.x + b.w / 2, cy = b.y + b.h / 2;
     view.s = s;
-    view.x = (leftInset() + vw()) / 2 - cx * s;
+    view.x = (left + right) / 2 - cx * s;
     view.y = (top + bottom) / 2 - cy * s;
     applyView(true);
   }
