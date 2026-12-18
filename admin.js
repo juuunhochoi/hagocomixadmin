@@ -233,6 +233,32 @@
     dotLayer.setAttribute("aria-hidden", "true");
     svg.appendChild(dotLayer);
     draft.forEach((b) => markEdited(b.no));   // 지도 점 + 번호 상자 점
+    addColorSamples(svg);
+  }
+
+  // 지도 오른쪽 위 빈 곳(벽 안, 59번·위탁판매 구역 위)에 색 미리보기용 00번 부스 두 개:
+  // 즐겨찾기한 부스 / 선택한 부스(+화살표). 본 부스와 같은 클래스라 사이트 색을 바꾸면 바로 같이 바뀜. 누를 수 없음
+  function addColorSamples(svg) {
+    const NS = "http://www.w3.org/2000/svg";
+    const el = (tag, attrs, parent) => {
+      const e = document.createElementNS(NS, tag);
+      Object.entries(attrs).forEach(([k, v]) => e.setAttribute(k, v));
+      parent.appendChild(e);
+      return e;
+    };
+    const W = 73, H = 43, Y = 150;   // 보통 부스와 같은 크기
+    const g = el("g", { class: "ad-samples", "aria-hidden": "true" }, svg);
+    [[1425, "fav", "즐겨찾기"], [1545, "selected", "선택"]].forEach(([x, state, label]) => {
+      const b = el("g", { class: `booth ${state}` }, g);
+      el("rect", { x, y: Y, width: W, height: H }, b);
+      el("text", { x: x + W / 2, y: Y + H / 2 + 1 }, b).textContent = "00";
+      el("text", { class: "ad-sample-label", x: x + W / 2, y: Y + H + 22 }, g).textContent = label;
+      if (state === "selected") {   // 본 지도와 같은 화살표 (위에서 아래를 가리킴)
+        const a = el("g", { class: "sel-arrow on" }, g);
+        el("path", { d: "M0 0L-13 -18H-3.5V-46H3.5V-18H13Z" },
+          el("g", { transform: `translate(${x + W / 2} ${Y - 3}) scale(0.9)` }, a));
+      }
+    });
   }
 
   /* ---------- 사진 줄이기 ---------- */
