@@ -4,7 +4,7 @@
  *  - 왼쪽: 부스 번호 탭(.ad-rail) + 부스 편집 패널(.ad-panel)
  *  - 번호 탭과 편집 패널은 검색창보다 위에 화면 맨 위부터 놓임. 검색창 줄은 화면 가운데(좁으면 탭과 색 칸 사이)
  * ========================================================= */
-:root { --ad-rail: 90px; --ad-panel: 380px; }
+:root { --ad-rail: 90px; --ad-panel: 380px; --ad-red: #E5322D; }   /* 붉은 점·저장 버튼: 화살표 색을 바꿔도 그대로 */
 
 /* 편집 페이지에서는 즐겨찾기를 쓰지 않음: 버튼 자리에 'admin' 표시 */
 .admin #favBtn { display: none; }
@@ -25,7 +25,7 @@
 
 /* 수정한 부스: 지도 부스 왼쪽 위 작은 붉은 점 */
 #map .ad-dots { pointer-events: none; }
-#map .ad-dot { fill: var(--select-mark, #E5322D); }
+#map .ad-dot { fill: var(--ad-red); }
 
 /* 바뀐 항목: 왼쪽 위 작은 붉은 점
  *  - 점이 붙는 칸은 늘 position: relative (상태와 관계없이 같은 값)
@@ -42,7 +42,7 @@
   z-index: 3;
   width: 9px; height: 9px;
   border-radius: 50%;
-  background: var(--select-mark, #E5322D);
+  background: var(--ad-red);
   pointer-events: none;
   visibility: hidden;
 }
@@ -147,7 +147,7 @@
 .ad-tool:hover:not(:disabled) { background: var(--ad-tint, #f1f2fa); }
 .ad-tool:disabled { opacity: .4; cursor: default; }
 /* 저장할 변경사항이 있을 때: 붉은색 */
-.ad-tool.save.dirty { background: var(--select-mark, #E5322D); border-color: var(--select-mark, #E5322D); color: #fff; }
+.ad-tool.save.dirty { background: var(--ad-red); border-color: var(--ad-red); color: #fff; }
 .ad-tool.save.dirty:hover:not(:disabled) { background: #c92a26; }
 
 /* ───────────── 부스 편집 패널 ───────────── */
@@ -315,7 +315,7 @@
  *  - 상단부 안에 absolute 로 얹어 상단부 높이는 그대로, 검색창은 오른쪽 여백만큼 비켜 남은 폭 가운데에
  *  - 칸 크기는 모두 고정: 색·글·붉은 점이 바뀌어도 크기·위치가 움직이지 않음 */
 /* 검색창 줄(최대 616px)은 화면 가운데에. 화면이 좁아 왼쪽 탭·오른쪽 색 칸과 겹치게 되면 그 사이에서 가능한 만큼 가운데로 */
-:root { --ad-colors-w: 420px; --ad-row: 616px; }
+:root { --ad-colors-w: 544px; --ad-row: 616px; }
 .admin .search-panel {
   --ad-pl: max(calc(var(--ad-rail) + 16px),
                 min(calc((100vw - var(--ad-row)) / 2), calc(100vw - var(--ad-row) - var(--ad-colors-w) - 16px)));
@@ -354,7 +354,7 @@
   top: 3px; left: 3px;
   width: 7px; height: 7px;
   border-radius: 50%;
-  background: var(--select-mark, #E5322D);
+  background: var(--ad-red);
   box-shadow: 0 0 0 1.5px #fff;   /* 붉은색 위에서도 보이게 */
   pointer-events: none;
   visibility: hidden;
@@ -375,7 +375,7 @@
   outline: none;
 }
 .ad-color-code:focus { border-color: var(--ink-soft); }
-.ad-color-code.bad { border-color: var(--select-mark, #E5322D); }   /* 아직 올바른 코드가 아님 (테두리 색만) */
+.ad-color-code.bad { border-color: var(--ad-red); }   /* 아직 올바른 코드가 아님 (테두리 색만) */
 /* 색 상자 맨 왼쪽: 처음 보라색으로 되돌리기 (되돌릴 게 없으면 흐리게, 크기는 그대로) */
 .ad-color-reset {
   flex: none;

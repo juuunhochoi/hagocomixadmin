@@ -2,7 +2,7 @@
  * 부스 정보 편집 페이지
  *  - 지도·검색·부스 정보 창은 본 사이트의 app.js 사본을 씀. 부스를 누르면 왼쪽에 편집 패널,
  *    오른쪽 아래에 본 사이트와 같은 부스 정보 창이 열리고 편집하는 대로 바로 다시 그려짐
- *  - 상단부 오른쪽: 사이트 색(지도 핵심색 / 즐겨찾기 / 선택). 즐겨찾기는 눌러 보기만 하는 테스트용(저장 안 함)
+ *  - 상단부 오른쪽: 사이트 색(지도 핵심색 / 즐겨찾기 / 선택 / 화살표). 즐겨찾기는 눌러 보기만 하는 테스트용(저장 안 함)
  *  - 기준본(base): 마지막으로 '저장'한 상태. 붉은 점은 기준본과 편집본(draft)이 다른 곳에 찍힘
  *  - 편집본은 입력할 때마다 이 브라우저(IndexedDB)에 임시 저장 → 새로고침해도 이어서 편집
  *  - 저장 버튼: 바뀐 내용을 zip 으로 내려받고(data.js + theme.css + 새 사진) 편집본을 기준본으로 삼음 → 붉은 점이 사라짐
@@ -52,7 +52,7 @@
   draft.forEach((b) => (b.works || []).forEach((w, i) => { if (w._o === undefined) w._o = i; }));
   const clean = (x) => JSON.stringify(x, (k, v) => (k === "_o" ? undefined : v));
 
-  /* ---------- 사이트 색: 지도 핵심색 / 즐겨찾기 / 선택 ----------
+  /* ---------- 사이트 색: 지도 핵심색 / 즐겨찾기 / 선택 / 화살표 ----------
    * 기준본·편집본이 부스 데이터와 따로 있고(themeBase / theme), 저장·뒤로가기·붉은 점은 부스 데이터와 똑같이 동작.
    * 화면에는 CSS 변수로 바로 반영. 처음 값: 저장한 적 있으면 그 값 → theme.css(본 사이트와 같은 파일) 값
    * 저장하면 theme.css 로 내보냄 → 본 사이트가 styles.css 다음에 읽어 색을 덮어씀 */
@@ -60,6 +60,7 @@
     { key: "mapInk", css: "--map-ink", label: "지도" },
     { key: "fav", css: "--fav", label: "즐겨찾기" },
     { key: "selectFill", css: "--select-fill", label: "선택" },
+    { key: "selectMark", css: "--select-mark", label: "화살표" },   // 선택한 부스를 가리키는 화살표
   ];
   // "#545A9E", "545a9e", "#abc", "rgb(84, 90, 158)", "84, 90, 158", "84 90 158" → "#545A9E" (아니면 null)
   function parseColor(str) {
@@ -76,12 +77,13 @@
   }
   const rootCss = getComputedStyle(document.documentElement);
   const cssTheme = Object.fromEntries(THEME_KEYS.map((t) => [t.key, parseColor(rootCss.getPropertyValue(t.css)) || "#000000"]));
-  let baseTheme = (await idbGet("themeBase").catch(() => null)) || { ...cssTheme };
-  let theme = (await idbGet("themeDraft").catch(() => null)) || { ...baseTheme };
+  // 예전에 저장한 값에 없는 색(나중에 추가한 화살표 등)은 theme.css 값으로 채움
+  let baseTheme = { ...cssTheme, ...((await idbGet("themeBase").catch(() => null)) || {}) };
+  let theme = { ...baseTheme, ...((await idbGet("themeDraft").catch(() => null)) || {}) };
   // 지도 핵심색에서 나머지 화면 색(검색창·편집 패널·버튼 등의 글씨·선·바탕)을 흰색과 섞어 만듦.
   //  기본색(#545A9E)일 때는 styles.css 의 원래 값을 그대로 씀 → 색을 안 바꾸면 화면이 전과 똑같음
   const DEFAULT_INK = "#545A9E";
-  const DEFAULT_THEME = { mapInk: DEFAULT_INK, fav: "#FF8A3D", selectFill: "#FFE1E6" };   // 처음 보라색 사이트 색 (styles.css)
+  const DEFAULT_THEME = { mapInk: DEFAULT_INK, fav: "#FF8A3D", selectFill: "#FFE1E6", selectMark: "#E5322D" };   // 처음 보라색 사이트 색 (styles.css)
   const DERIVED = [   // [CSS 변수, 핵심색 비율, 기본색일 때 원래 값]
     ["--ink", 1, "#575C9E"],
     ["--ink-soft", 0.66, "#8A8FC2"],
@@ -758,7 +760,7 @@
   /* ---------- 저장 zip 에 넣을 파일 만들기 ----------
    * 본 사이트(practice) 저장소 맨 위 폴더 기준 경로로 만듦 → 거기에 풀어 덮어쓰면 그대로 적용
    *  - data.js: 부스 데이터 전체 (지금 data.js 와 같은 모양: 한 줄에 부스 하나, ", " / ": " 띄어쓰기)
-   *  - theme.css: 사이트 색 (지도 핵심색 / 즐겨찾기 / 선택)
+   *  - theme.css: 사이트 색 (지도 핵심색 / 즐겨찾기 / 선택 / 화살표)
    *  - 새로 올린 사진만: assets/booths/NN-아이디.webp, assets/covers/NN-아이디.webp (위탁판매는 NN 자리에 c)
    *    이미 저장소에 있는 사진은 경로를 그대로 두므로 넣지 않음 */
   const ser = (v) => Array.isArray(v) ? `[${v.map(ser).join(", ")}]`
@@ -802,7 +804,7 @@
 `/* =========================================================
  * 사이트 색 — 편집 사이트(hagocomixadmin)에서 저장함: ${new Date().toLocaleString("ko-KR")}
  *  - styles.css 다음에 읽어서 같은 이름의 색을 덮어씀
- *  - --map-ink: 지도 핵심색 / --fav: 즐겨찾기 / --select-fill: 선택한 부스
+ *  - --map-ink: 지도 핵심색 / --fav: 즐겨찾기 / --select-fill: 선택한 부스 / --select-mark: 선택한 부스 화살표
  * ========================================================= */
 :root {
 ${THEME_KEYS.map((t) => `  ${t.css}: ${theme[t.key]};`).join("\n")}
