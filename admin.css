@@ -4,7 +4,7 @@
  *  - 왼쪽: 부스 번호 탭(.ad-rail) + 부스 편집 패널(.ad-panel)
  *  - 번호 탭과 편집 패널은 검색창보다 위에 화면 맨 위부터 놓임. 검색창 줄은 화면 가운데(좁으면 탭과 색 칸 사이)
  * ========================================================= */
-:root { --ad-rail: 90px; --ad-panel: 380px; --ad-red: #E5322D; }   /* 붉은 점·저장 버튼: 화살표 색을 바꿔도 그대로 */
+:root { --ad-rail: 117px; --ad-panel: 380px; --ad-red: #E5322D; }   /* 붉은 점·저장 버튼: 화살표 색을 바꿔도 그대로 */
 
 /* 편집 페이지에서는 즐겨찾기를 쓰지 않음: 버튼 자리에 'admin' 표시 */
 .admin #favBtn { display: none; }
@@ -308,7 +308,7 @@
 
 /* 모바일: 패널이 번호 탭 옆 화면 전체를 씀 */
 @media (max-width: 699px) {
-  :root { --ad-rail: 76px; --ad-panel: calc(100vw - 76px); }
+  :root { --ad-rail: 99px; --ad-panel: calc(100vw - 99px); }
   .ad-num { width: 60px; height: 54px; font-size: 24px; }
   .ad-num.zone { font-size: 19px; }
 }
